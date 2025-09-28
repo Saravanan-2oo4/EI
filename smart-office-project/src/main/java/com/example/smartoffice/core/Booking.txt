@@ -1,0 +1,42 @@
+package com.example.smartoffice.core;
+
+import java.time.*;
+
+/**
+ * Represents a booking: start (LocalDateTime) and duration (minutes).
+ */
+public class Booking {
+    private final int roomId;
+    private final LocalDateTime start;
+    private final int durationMinutes;
+
+    public Booking(int roomId, LocalDateTime start, int durationMinutes) {
+        this.roomId = roomId;
+        this.start = start;
+        this.durationMinutes = durationMinutes;
+    }
+
+    public int getRoomId() { return roomId; }
+    public LocalDateTime getStart() { return start; }
+    public int getDurationMinutes() { return durationMinutes; }
+
+    /** End time */
+    public LocalDateTime getEnd() { return start.plusMinutes(durationMinutes); }
+
+    /** Has booking ended plus `extraMinutes`? (used for auto-release) */
+    public boolean isEndedByMinutes(long extraMinutes) {
+        LocalDateTime now = LocalDateTime.now();
+        return now.isAfter(getEnd().plusMinutes(extraMinutes));
+    }
+
+    /** Overlap detection: returns true if this booking overlaps [otherStart, otherStart+otherDuration). */
+    public boolean overlaps(LocalDateTime otherStart, int otherDuration) {
+        LocalDateTime otherEnd = otherStart.plusMinutes(otherDuration);
+        return !(otherStart.isAfter(getEnd()) || otherEnd.isBefore(start) || otherEnd.equals(start));
+    }
+
+    @Override
+    public String toString() {
+        return String.format("Room %d booked %s for %d min", roomId, start.toLocalTime(), durationMinutes);
+    }
+}

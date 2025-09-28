@@ -1,0 +1,14 @@
+package com.example.smartoffice.observers;
+
+import com.example.smartoffice.core.Room;
+import java.util.logging.*;
+
+public class ACController implements RoomObserver {
+    private static final Logger LOGGER = Logger.getLogger(ACController.class.getName());
+
+    @Override
+    public void onOccupancyChanged(Room room, boolean occupied, int occupantCount) {
+        if (occupied) LOGGER.info("AC ON for Room " + room.getId());
+        else LOGGER.info("AC OFF for Room " + room.getId());
+    }
+}

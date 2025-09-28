@@ -1,0 +1,26 @@
+package com.example.smartoffice.commands;
+
+import java.util.logging.*;
+import com.example.smartoffice.core.*;
+
+public class AddOccupantCommand implements Command {
+    private static final Logger LOGGER = Logger.getLogger(AddOccupantCommand.class.getName());
+    private final int roomId;
+    private final int count;
+
+    public AddOccupantCommand(int roomId, int count) { this.roomId = roomId; this.count = count; }
+
+    @Override
+    public CommandResult execute() {
+        OfficeConfiguration cfg = OfficeConfiguration.getInstance();
+        if (!cfg.roomExists(roomId)) return new CommandResult(false, "Room " + roomId + " does not exist.");
+        Room r = cfg.getRoom(roomId);
+        try {
+            r.addOccupants(count);
+            return new CommandResult(true, "Room " + roomId + " occupant count set to " + count + ". Occupied=" + r.isOccupied());
+        } catch (Exception ex) {
+            LOGGER.log(java.util.logging.Level.WARNING, "Error updating occupants", ex);
+            return new CommandResult(false, "Error updating occupants: " + ex.getMessage());
+        }
+    }
+}

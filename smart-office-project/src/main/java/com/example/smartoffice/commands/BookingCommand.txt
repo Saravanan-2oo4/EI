@@ -1,0 +1,32 @@
+package com.example.smartoffice.commands;
+
+import java.time.*;
+import java.util.logging.*;
+import com.example.smartoffice.core.*;
+
+public class BookingCommand implements Command {
+    private static final Logger LOGGER = Logger.getLogger(BookingCommand.class.getName());
+    private final int roomId;
+    private final LocalDateTime start;
+    private final int duration;
+
+    public BookingCommand(int roomId, LocalDateTime start, int duration) {
+        this.roomId = roomId; this.start = start; this.duration = duration;
+    }
+
+    @Override
+    public CommandResult execute() {
+        OfficeConfiguration cfg = OfficeConfiguration.getInstance();
+        if (!cfg.roomExists(roomId)) return new CommandResult(false, "Room " + roomId + " does not exist.");
+        Room r = cfg.getRoom(roomId);
+        synchronized (r) {
+            Booking existing = r.getBooking();
+            if (existing != null && existing.overlaps(start, duration))
+                return new CommandResult(false, "Room " + roomId + " is already booked during this time.");
+            Booking b = new Booking(roomId, start, duration);
+            r.setBooking(b);
+            LOGGER.info("Booked room " + roomId + " at " + start.toLocalTime());
+            return new CommandResult(true, "Room " + roomId + " booked from " + start.toLocalTime() + " for " + duration + " minutes.");
+        }
+    }
+}

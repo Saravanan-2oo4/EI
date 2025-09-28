@@ -1,0 +1,7 @@
+package com.example.smartoffice.observers;
+
+import com.example.smartoffice.core.Room;
+
+public interface RoomObserver {
+    void onOccupancyChanged(Room room, boolean occupied, int occupantCount);
+}

@@ -1,0 +1,69 @@
+package com.example.smartoffice.core;
+
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.logging.*;
+import com.example.smartoffice.observers.RoomObserver;
+
+/**
+ * Singleton that holds global office state and runs a scheduler
+ * to auto-release stale bookings (optional).
+ */
+public class OfficeConfiguration {
+    private static final Logger LOGGER = Logger.getLogger(OfficeConfiguration.class.getName());
+    private static volatile OfficeConfiguration instance;
+
+    private final Map<Integer, Room> rooms = new ConcurrentHashMap<>();
+    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+    private final long autoReleaseMinutes = 5L; // release if unoccupied > 5 minutes after booking end
+
+    private OfficeConfiguration() {
+        // start scheduler (runs every 1 minute)
+        scheduler.scheduleAtFixedRate(this::checkAndReleaseBookings, 1, 1, TimeUnit.MINUTES);
+    }
+
+    public static OfficeConfiguration getInstance() {
+        if (instance == null) {
+            synchronized (OfficeConfiguration.class) {
+                if (instance == null) instance = new OfficeConfiguration();
+            }
+        }
+        return instance;
+    }
+
+    public synchronized void configureRooms(int count) {
+        rooms.clear();
+        for (int i = 1; i <= count; i++) {
+            rooms.put(i, new Room(i));
+        }
+        LOGGER.info("Office configured with " + count + " rooms.");
+    }
+
+    public Room getRoom(int id) { return rooms.get(id); }
+    public Collection<Room> getAllRooms() { return rooms.values(); }
+    public boolean roomExists(int id) { return rooms.containsKey(id); }
+
+    /** Attach an observer to all rooms (e.g., controllers). */
+    public void attachObserverToAll(RoomObserver obs) {
+        for (Room r : rooms.values()) r.addObserver(obs);
+    }
+
+    /** Periodic check to auto release bookings if conditions met. */
+    private void checkAndReleaseBookings() {
+        try {
+            for (Room r : rooms.values()) {
+                Booking b = r.getBooking();
+                if (b != null && !r.isOccupied() && b.isEndedByMinutes(autoReleaseMinutes)) {
+                    r.releaseBooking();
+                    LOGGER.info("Auto-released booking for room " + r.getId());
+                }
+            }
+        } catch (Exception ex) {
+            LOGGER.log(Level.WARNING, "Error in auto-release scheduler", ex);
+        }
+    }
+
+    public void shutdown() {
+        scheduler.shutdownNow();
+    }
+}

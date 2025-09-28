@@ -1,0 +1,5 @@
+package com.example.smartoffice.commands;
+
+public interface Command {
+    CommandResult execute();
+}

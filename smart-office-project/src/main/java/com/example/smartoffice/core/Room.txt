@@ -1,0 +1,52 @@
+package com.example.smartoffice.core;
+
+import com.example.smartoffice.observers.RoomObserver;
+import java.util.*;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.logging.*;
+
+/**
+ * Room holds occupancy, booking and observers (lights/AC).
+ */
+public class Room {
+    private static final Logger LOGGER = Logger.getLogger(Room.class.getName());
+
+    private final int id;
+    private int maxCapacity = 10;
+    private volatile int occupantCount = 0;
+    private volatile boolean occupied = false;
+    private volatile Booking currentBooking = null;
+    private final List<RoomObserver> observers = new CopyOnWriteArrayList<>();
+
+    public Room(int id) { this.id = id; }
+    public int getId() { return id; }
+
+    public synchronized void setMaxCapacity(int c) {
+        if (c <= 0) throw new IllegalArgumentException("Capacity must be positive");
+        this.maxCapacity = c;
+        LOGGER.info("Room " + id + " max capacity set to " + c);
+    }
+
+    public synchronized void addObserver(RoomObserver o) { observers.add(o); }
+    public synchronized void removeObserver(RoomObserver o) { observers.remove(o); }
+
+    private void notifyObservers() {
+        for (RoomObserver o : observers) o.onOccupancyChanged(this, occupied, occupantCount);
+    }
+
+    /** Set occupant count. Occupancy detected if >= 2. */
+    public synchronized void addOccupants(int count) {
+        if (count < 0) throw new IllegalArgumentException("count must be >= 0");
+        this.occupantCount = count;
+        boolean prev = this.occupied;
+        this.occupied = (count >= 2);
+        if (prev != this.occupied) notifyObservers();
+        LOGGER.info("Room " + id + " occupant count updated to " + count + ". Occupied=" + occupied);
+    }
+
+    public synchronized boolean isOccupied() { return occupied; }
+
+    public synchronized Booking getBooking() { return currentBooking; }
+    public synchronized void setBooking(Booking b) { this.currentBooking = b; }
+    public synchronized void releaseBooking() { this.currentBooking = null; LOGGER.info("Booking released for room " + id); }
+}

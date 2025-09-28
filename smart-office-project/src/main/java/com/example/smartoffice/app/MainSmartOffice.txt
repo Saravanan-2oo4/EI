@@ -1,0 +1,95 @@
+package com.example.smartoffice.app;
+
+import java.time.*;
+import java.time.format.DateTimeFormatter;
+import java.util.Scanner;
+import java.util.logging.*;
+import com.example.smartoffice.core.*;
+import com.example.smartoffice.observers.*;
+import com.example.smartoffice.commands.*;
+
+public class MainSmartOffice {
+    private static final Logger LOGGER = Logger.getLogger(MainSmartOffice.class.getName());
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
+
+    public static void main(String[] args) {
+        try {
+            // Basic logging setup
+            Logger root = Logger.getLogger("");
+            root.setLevel(Level.INFO);
+
+            Scanner sc = new Scanner(System.in);
+            OfficeConfiguration cfg = OfficeConfiguration.getInstance();
+
+            // Controllers
+            LightController light = new LightController();
+            ACController ac = new ACController();
+
+            System.out.print("Configure number of rooms: ");
+            int n = Integer.parseInt(sc.nextLine().trim());
+            cfg.configureRooms(n);
+
+            // attach controllers to rooms
+            cfg.attachObserverToAll(light);
+            cfg.attachObserverToAll(ac);
+
+            System.out.println("Enter commands (type 'help' for list, 'exit' to quit):");
+
+            while (true) {
+                System.out.print("> ");
+                String line = sc.nextLine().trim();
+                if (line.equalsIgnoreCase("exit")) break;
+                if (line.equalsIgnoreCase("help")) { printHelp(); continue; }
+
+                try {
+                    if (line.startsWith("block ")) {
+                        // block <roomId> <HH:mm> <durationMins>
+                        String[] p = line.split("\\s+");
+                        int roomId = Integer.parseInt(p[1]);
+                        LocalTime lt = LocalTime.parse(p[2], TIME_FMT);
+                        LocalDateTime start = LocalDate.now().atTime(lt);
+                        int dur = Integer.parseInt(p[3]);
+                        Command cmd = new BookingCommand(roomId, start, dur);
+                        System.out.println(cmd.execute().getMessage());
+                    } else if (line.startsWith("cancel ")) {
+                        int roomId = Integer.parseInt(line.split("\\s+")[1]);
+                        Command cmd = new CancelBookingCommand(roomId);
+                        System.out.println(cmd.execute().getMessage());
+                    } else if (line.startsWith("add occupant ")) {
+                        String[] p = line.split("\\s+");
+                        int roomId = Integer.parseInt(p[2]);
+                        int count = Integer.parseInt(p[3]);
+                        Command cmd = new AddOccupantCommand(roomId, count);
+                        System.out.println(cmd.execute().getMessage());
+                    } else if (line.startsWith("status ")) {
+                        int roomId = Integer.parseInt(line.split("\\s+")[1]);
+                        if (!cfg.roomExists(roomId)) { System.out.println("Room " + roomId + " does not exist."); continue; }
+                        Room r = cfg.getRoom(roomId);
+                        System.out.println("Room " + roomId + " occupied=" + r.isOccupied() + " occupants=" + (r.isOccupied() ? ">=2" : "less than 2"));
+                        Booking b = r.getBooking();
+                        System.out.println("Booking: " + (b == null ? "None" : b));
+                    } else {
+                        System.out.println("Unknown command. Type 'help'.");
+                    }
+                } catch (Exception ex) {
+                    LOGGER.log(Level.WARNING, "Invalid command or arguments", ex);
+                    System.out.println("Invalid command or arguments: " + ex.getMessage());
+                }
+            }
+
+            System.out.println("Exiting. Bye.");
+            cfg.shutdown();
+        } catch (Exception ex) {
+            LOGGER.log(Level.SEVERE, "Fatal error", ex);
+        }
+    }
+
+    private static void printHelp() {
+        System.out.println("Commands:");
+        System.out.println("  block <roomId> <HH:mm> <durationMins>   - Book a room");
+        System.out.println("  cancel <roomId>                         - Cancel booking");
+        System.out.println("  add occupant <roomId> <count>           - Set occupant count");
+        System.out.println("  status <roomId>                         - Show status");
+        System.out.println("  help, exit");
+    }
+}
